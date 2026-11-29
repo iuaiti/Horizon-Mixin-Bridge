@@ -79,12 +79,12 @@ It is designed to complement them by making selected native capabilities accessi
 
 ## License
 
-License has not yet been decided.
+This project is licensed under the [MIT License](LICENSE).
 
 ---
 
 <p align="center">
-  **Coming Soon.**
-  
+  <strong>Coming Soon.</strong>
+  <br>
   Built for the Horizon ecosystem.
 </p>
