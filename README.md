@@ -1,7 +1,7 @@
 # Horizon Mixin Bridge (HMB)
 
 <p align="center">
-  **Bringing native mixin capabilities to Horizon WASM mods.**
+    Bringing native mixin capabilities to Horizon WASM mods.
 </p>
 
 > [!IMPORTANT]
