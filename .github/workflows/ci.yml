@@ -6,9 +6,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Python structural checks
@@ -17,3 +17,11 @@ jobs:
         run: cargo test --workspace
       - name: Cargo build
         run: cargo build --workspace
+      - name: Pack .hmod
+        run: python3 scripts/pack_hmod.py
+      - name: Upload .hmod artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: hmb-hmod-${{ github.sha }}
+          path: target/horizon-mod/hmb.hmod
+          if-no-files-found: error

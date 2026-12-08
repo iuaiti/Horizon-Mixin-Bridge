@@ -145,7 +145,6 @@ impl hmb_sdk::Transport for HmbNative {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hmb_sdk::Transport as _;
     #[test]
     fn defaults_deny_privileged() {
         let p = PermissionPolicy::default();

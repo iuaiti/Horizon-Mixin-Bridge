@@ -54,7 +54,8 @@ def main():
     else:
         print("PASS: Cargo.toml parses and every member path exists")
     for label, rel in (("test_structure", "tests/test_structure.py"),
-                       ("test_spec_consistency", "tests/test_spec_consistency.py")):
+                       ("test_spec_consistency", "tests/test_spec_consistency.py"),
+                       ("test_hmod_pack", "tests/test_hmod_pack.py")):
         if not (ROOT / rel).is_file():
             print(f"=== {label}: FAIL (missing {rel}) ===")
             ok = False

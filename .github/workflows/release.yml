@@ -3,19 +3,34 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build release
-        run: cargo build --workspace --release
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@v7
         with:
-          name: hmb-release-${{ github.ref_name }}
-          path: |
-            target/release/hmb-*
-            target/release/libhmb_*.rlib
-          if-no-files-found: warn
+          python-version: "3.11"
+      - name: Python structural checks
+        run: python3 scripts/check.py
+      - name: Cargo test
+        run: cargo test --workspace
+      - name: Cargo build (release)
+        run: cargo build --workspace --release
+      - name: Pack .hmod
+        run: python3 scripts/pack_hmod.py
+      - name: Upload .hmod artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: hmb-hmod-${{ github.ref_name }}
+          path: target/horizon-mod/hmb.hmod
+          if-no-files-found: error
+      - name: Create GitHub release with .hmod
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/horizon-mod/hmb.hmod
+          generate_release_notes: true

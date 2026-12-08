@@ -26,3 +26,7 @@ rustc-ice-*.txt
 # Python caches
 __pycache__/
 *.py[cod]
+
+# Generated .hmod packages (CI uploads them as artifacts)
+*.hmod
+*.hmod.partial
