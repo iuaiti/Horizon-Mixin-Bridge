@@ -16,6 +16,9 @@ mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 # One verified HEAD row proving the native-route structure. Non-cancellable:
 # the helper only observes entry; per-block-entity filtering belongs to a
 # [[native.loop]] slot, not a HEAD mixin.
+# Helper contract (horizon-mixins parse_helper/validate_helper): the helper
+# file must be exactly one bare private fn with no inner doc attrs, and its
+# parameter name must equal the binding name exactly ("game", not "_game").
 [[native.mixin]]
 id = "tick_head"
 target = "horizon_client::game::block_entity_ticks::Game<'_>::tick_block_entities"

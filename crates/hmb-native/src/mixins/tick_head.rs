@@ -1,1 +1,1 @@
-fn tick_head(_game: &mut Game<'_>) {}
+fn tick_head(game: &mut Game<'_>) {}
