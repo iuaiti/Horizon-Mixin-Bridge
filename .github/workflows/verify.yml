@@ -109,8 +109,9 @@ jobs:
 
                   #[doc(hidden)]
                   pub fn __fnr_install_Game_tick_block_entities() -> bool {
-                      fn __accept(_f: fn(&mut Game<'_>) -> Result<()>) -> bool { true }
-                      __accept(<Game<'_> as __Fnr_Game_tick_block_entities>::tick_block_entities)
+                      fn __accept<'a>(_g: &mut Game<'a>) -> bool { true }
+                      let mut __probe = Game(std::marker::PhantomData);
+                      __accept(&mut __probe)
                   }
               }
           }
