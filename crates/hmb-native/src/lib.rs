@@ -192,7 +192,8 @@ use mod_api::Hooks;
 /// Hooks methods take `&self`; the epoch lives behind a Mutex.
 /// ponytail: global singleton, one bridge per process is the design.
 #[cfg(feature = "horizon")]
-static SESSION: std::sync::Mutex<HmbNative> = std::sync::Mutex::new(HmbNative::new());
+static SESSION: std::sync::LazyLock<std::sync::Mutex<HmbNative>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(HmbNative::new()));
 
 #[cfg(feature = "horizon")]
 #[derive(Default)]
@@ -209,7 +210,7 @@ impl Hooks for HmbHooks {
     fn client_player_logging_in(
         &self,
         _host: &mut dyn mod_api::ClientHost,
-        _event: &mut mod_api::ClientPlayerLoggingInEvent<'_>,
+        _event: &mut mod_api::ClientPlayerLoggingInEvent,
     ) {
         if let Ok(mut s) = SESSION.lock() {
             s.advance_session();
@@ -219,7 +220,7 @@ impl Hooks for HmbHooks {
     fn client_player_logging_out(
         &self,
         _host: &mut dyn mod_api::ClientHost,
-        _event: &mut mod_api::ClientPlayerLoggingOutEvent<'_>,
+        _event: &mut mod_api::ClientPlayerLoggingOutEvent,
     ) {
         // Teardown point (SPEC section 4.7): streams/sockets drop here;
         // the epoch advance on next login invalidates stale handles.
@@ -228,7 +229,7 @@ impl Hooks for HmbHooks {
     fn client_level_unload(
         &self,
         _host: &mut dyn mod_api::ClientHost,
-        _event: &mut mod_api::ClientLevelUnloadEvent<'_>,
+        _event: &mut mod_api::ClientLevelUnloadEvent,
     ) {
         // World-scoped caches clear here once they exist; the network
         // session (and epoch) survives dimension changes (SPEC 4.7).
