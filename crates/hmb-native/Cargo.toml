@@ -7,16 +7,15 @@ description = "Horizon Mixin Bridge v0.1 host-side native bridge: dispatch, perm
 
 [features]
 default = []
-# Real native mod against the pinned SDK. ponytail: the path dep lives under
-# cfg(any()) so it is never resolved when the SDK is absent (GitHub CI runs
-# cargo test with no .horizon/ dir); the launcher fetches the SDK into
-# .horizon/sdk/ and builds with --features horizon. Upgrade path: drop the
-# cfg(any()) wrapper once CI fetches the pinned SDK.
-horizon = ["dep:horizon-mod-api"]
+# Real native mod against the pinned SDK. ponytail: no path dep on
+# horizon-mod-api: the launcher supplies mod_api as --extern (only
+# mod_points, an empty crate, is passed unconditionally). A path dep
+# under .horizon/ breaks manifest resolution whenever the SDK is not
+# fetched (GitHub CI cargo test). The launcher builds with
+# --features horizon after fetching the pinned SDK; upgrade path:
+# declare the path dep once CI fetches the SDK before cargo test.
+horizon = []
 
 [dependencies]
 hmb-protocol.workspace = true
 hmb-sdk.workspace = true
-
-[target."cfg(any())".dependencies]
-horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api", optional = true }

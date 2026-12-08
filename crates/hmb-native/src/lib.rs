@@ -187,50 +187,49 @@ mod tests {
 }
 
 #[cfg(feature = "horizon")]
-mod horizon_hooks {
-    //! Real native-mod Hooks (SPEC §4.7): advance `session_epoch` on login,
-    //! no-op teardown hooks until the wasm transport lands. The launcher
-    //! builds this crate with `--features horizon` after fetching the pinned
-    //! SDK into `.horizon/sdk/`; GitHub CI builds the feature off.
-    use super::HmbNative;
-    use mod_api::{ClientHost, Hooks};
-    use std::sync::Mutex;
+use mod_api::{ClientHost, Hooks};
 
-    /// Hooks methods take `&self`; the epoch lives behind a Mutex.
-    /// ponytail: global singleton, one bridge per process is the design.
-    static SESSION: Mutex<HmbNative> = Mutex::new(HmbNative::new());
+/// Hooks methods take `&self`; the epoch lives behind a Mutex.
+/// ponytail: global singleton, one bridge per process is the design.
+#[cfg(feature = "horizon")]
+static SESSION: std::sync::Mutex<HmbNative> = std::sync::Mutex::new(HmbNative::new());
 
-    #[derive(Default)]
-    pub struct HmbHooks;
+#[cfg(feature = "horizon")]
+#[derive(Default)]
+pub struct HmbHooks;
 
-    #[mod_api::horizon_mod]
-    impl Hooks for HmbHooks {
-        fn client_player_logging_in(
-            &self,
-            _host: &mut dyn ClientHost,
-            _event: &mut mod_api::ClientPlayerLoggingInEvent<'_>,
-        ) {
-            if let Ok(mut s) = SESSION.lock() {
-                s.advance_session();
-            }
+/// Real native-mod Hooks (SPEC section 4.7): advance `session_epoch` on
+/// login; teardown hooks are no-ops until the wasm transport lands. The
+/// launcher builds this crate with `--features horizon` and supplies
+/// `mod_api` as `--extern`; GitHub CI builds the feature off.
+#[cfg(feature = "horizon")]
+#[mod_api::horizon_mod]
+impl Hooks for HmbHooks {
+    fn client_player_logging_in(
+        &self,
+        _host: &mut dyn ClientHost,
+        _event: &mut mod_api::ClientPlayerLoggingInEvent<'_>,
+    ) {
+        if let Ok(mut s) = SESSION.lock() {
+            s.advance_session();
         }
+    }
 
-        fn client_disconnecting(&self, _host: &mut dyn ClientHost) {
-            // Teardown (streams/sockets/handles) lands with the §5.4 backends;
-            // the epoch advance on next login invalidates stale handles.
-        }
+    fn client_disconnecting(&self, _host: &mut dyn ClientHost) {
+        // Teardown (streams/sockets/handles) lands with the section 5.4
+        // backends; the epoch advance on next login invalidates handles.
+    }
 
-        fn client_player_logging_out(&self, _host: &mut dyn ClientHost) {
-            // Same teardown point as client_disconnecting (SPEC §4.7).
-        }
+    fn client_player_logging_out(&self, _host: &mut dyn ClientHost) {
+        // Same teardown point as client_disconnecting (SPEC section 4.7).
+    }
 
-        fn client_level_unload(
-            &self,
-            _host: &mut dyn ClientHost,
-            _event: &mut mod_api::ClientLevelUnloadEvent<'_>,
-        ) {
-            // World-scoped caches clear here once they exist; the network
-            // session (and epoch) survives dimension changes (SPEC §4.7).
-        }
+    fn client_level_unload(
+        &self,
+        _host: &mut dyn ClientHost,
+        _event: &mut mod_api::ClientLevelUnloadEvent<'_>,
+    ) {
+        // World-scoped caches clear here once they exist; the network
+        // session (and epoch) survives dimension changes (SPEC 4.7).
     }
 }
