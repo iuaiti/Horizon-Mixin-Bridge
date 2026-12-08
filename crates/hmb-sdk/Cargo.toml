@@ -1,0 +1,9 @@
+[package]
+name = "hmb-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Horizon Mixin Bridge v0.1 guest-side SDK over a pluggable Transport"
+
+[dependencies]
+hmb-protocol.workspace = true

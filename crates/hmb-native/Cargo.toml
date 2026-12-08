@@ -1,0 +1,10 @@
+[package]
+name = "hmb-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Horizon Mixin Bridge v0.1 host-side native bridge: dispatch, permissions, engine TODO"
+
+[dependencies]
+hmb-protocol.workspace = true
+hmb-sdk.workspace = true

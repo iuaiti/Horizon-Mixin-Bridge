@@ -298,7 +298,7 @@ impl Hooks for WelcomeStatsMod {
 ### 5.3 v0.3+ — Curated Engine Mixin Extensions (`hmb:ext.*`)
 
 - Expose selected capabilities from `horizon-mixins`, `internals.json`, `loops.json`, and `#[replaceable]` targets requested by real ecosystem mods (e.g., `hmb:ext.camera/v1`, `hmb:ext.hud_layers/v1`) using composable modifiers/layers.
-- **Mandatory Zero-Cost Fast-Path:** Every native mixin shim placed on a hot engine function **must** guard entry with an atomic flag/bitset before acquiring locks or serializing arguments:
+- **Mandatory Zero-Cost Fast-Path:** Every native mixin shim placed on a hot engine function **must** guard entry with an `AtomicBool` flag/bitset before acquiring locks or serializing arguments:
   ```rust
   if !HMB_HOOK_ACTIVE[HOOK_ID].load(std::sync::atomic::Ordering::Relaxed) {
       return;

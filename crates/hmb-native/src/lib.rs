@@ -1,0 +1,188 @@
+//! HMB v0.1 host-side native bridge. Depends on `hmb-protocol` (+ `hmb-sdk` types).
+//!
+//! Engine wiring is intentionally NOT faked: see `EngineBackend` TODO below.
+
+use hmb_protocol::{
+    domain, limits, op, HmbError, Result, SessionEpoch, WireDecode, WireEncode,
+};
+use std::collections::HashSet;
+
+/// Allowlist of `"mod_id:capability"` grants (SPEC §4.6).
+/// Defaults: read-only core + `services.client` allowed; privileged
+/// (`services.server` commands, `runtime_levels::delete`, `audio.mic`, `net.udp`)
+/// default-deny unless an explicit grant string is present.
+#[derive(Debug, Clone, Default)]
+pub struct PermissionPolicy {
+    pub grants: HashSet<String>,
+}
+
+pub mod capability {
+    pub const CORE_READ: &str = "core:read";
+    pub const SERVICES_CLIENT_READ: &str = "services.client:read";
+    pub const SERVICES_SERVER_READ: &str = "services.server:read";
+    pub const COMMANDS_RUN: &str = "services.server:commands.run";
+    pub const RUNTIME_LEVEL_DELETE: &str = "services.server:runtime_levels.delete";
+    pub const AUDIO_MIC: &str = "audio.mic:stream";
+    pub const NET_UDP: &str = "net.udp:send";
+    pub fn is_default_allowed(cap: &str) -> bool {
+        matches!(cap, CORE_READ | SERVICES_CLIENT_READ | SERVICES_SERVER_READ)
+    }
+}
+
+impl PermissionPolicy {
+    pub fn new() -> Self { Self::default() }
+    pub fn grant(&mut self, mod_id: &str, cap: &str) {
+        self.grants.insert(format!("{mod_id}:{cap}"));
+    }
+    pub fn revoke(&mut self, mod_id: &str, cap: &str) {
+        self.grants.remove(&format!("{mod_id}:{cap}"));
+    }
+    pub fn check(&self, mod_id: &str, cap: &str) -> bool {
+        capability::is_default_allowed(cap) || self.grants.contains(&format!("{mod_id}:{cap}"))
+    }
+    pub fn require(&self, mod_id: &str, cap: &str) -> Result<()> {
+        if self.check(mod_id, cap) { Ok(()) } else { Err(HmbError::PermissionDenied) }
+    }
+    fn required_for(domain: &str, op: u32) -> Option<&'static str> {
+        match (domain, op) {
+            (d, _) if d == domain::CORE => Some(capability::CORE_READ),
+            (d, _) if d == domain::SERVICES_CLIENT => Some(capability::SERVICES_CLIENT_READ),
+            (d, o) if d == domain::SERVICES_SERVER && o == op::services_server::LIST_LEVELS => {
+                Some(capability::SERVICES_SERVER_READ)
+            }
+            (d, o) if d == domain::SERVICES_SERVER
+                && matches!(o, op::services_server::RUN_COMMAND | op::services_server::RUN_COMMAND_WITH_OUTPUT) => {
+                Some(capability::COMMANDS_RUN)
+            }
+            (d, o) if d == domain::SERVICES_SERVER && o == op::services_server::RUNTIME_LEVEL_DELETE => {
+                Some(capability::RUNTIME_LEVEL_DELETE)
+            }
+            (d, _) if d == domain::AUDIO_MIC => Some(capability::AUDIO_MIC),
+            (d, _) if d == domain::NET_UDP => Some(capability::NET_UDP),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct HmbNative {
+    pub permissions: PermissionPolicy,
+    pub session_epoch: SessionEpoch,
+    /// Caller identity for the permission gate; `""` = untrusted/anonymous.
+    pub mod_id: String,
+}
+
+impl Default for HmbNative {
+    fn default() -> Self {
+        Self { permissions: PermissionPolicy::default(), session_epoch: SessionEpoch::new(1), mod_id: String::new() }
+    }
+}
+
+/// TODO(engine-wiring): mount the `"hmb"` host module on the Wasmtime
+/// `Linker` via `horizon-mixins` hooks into `horizon_mod_wasm` (SPEC §3.2
+/// Option B), or register `mod_points` points (Option A — verify first).
+/// Until the SDK/host surface is vendored and verified, every engine-backed
+/// op returns `BackendUnavailable` rather than faking success.
+pub struct EngineBackend;
+impl EngineBackend {
+    pub fn new() -> Self { Self }
+    pub fn call(&self, _domain: &str, _op: u32, _payload: &[u8]) -> Result<Vec<u8>> {
+        Err(HmbError::BackendUnavailable)
+    }
+}
+impl Default for EngineBackend {
+    fn default() -> Self { Self::new() }
+}
+
+impl HmbNative {
+    pub fn new() -> Self { Self::default() }
+    pub fn with_permissions(permissions: PermissionPolicy) -> Self {
+        Self { permissions, ..Self::default() }
+    }
+    pub fn advance_session(&mut self) { self.session_epoch.advance(); }
+
+    pub fn capabilities(&self) -> Vec<String> {
+        domain::ALL.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// Host dispatch. `domain`/`op`/`payload` mirror the guest `Transport::call`.
+    pub fn dispatch(&self, dom: &str, op: u32, payload: &[u8]) -> Result<Vec<u8>> {
+        if payload.len() > limits::MAX_WIRE_BYTES { return Err(HmbError::BudgetExceeded); }
+        if !domain::ALL.contains(&dom) { return Err(HmbError::UnsupportedDomain); }
+        if let Some(cap) = PermissionPolicy::required_for(dom, op) {
+            self.permissions.require(&self.mod_id, cap)?;
+        }
+        match dom {
+            d if d == domain::CORE => self.dispatch_core(op, payload),
+            d if d == domain::SERVICES_SERVER && op == op::services_server::LIST_LEVELS => {
+                // TODO(engine-wiring): count real levels via ServicesServerHost::levels()
+                Err(HmbError::BackendUnavailable)
+            }
+            _ => Err(HmbError::UnsupportedOp),
+        }
+    }
+
+    fn dispatch_core(&self, op: u32, payload: &[u8]) -> Result<Vec<u8>> {
+        match op {
+            o if o == op::core::PROTOCOL_VERSION => hmb_protocol::PROTOCOL_VERSION.encode(),
+            o if o == op::core::HAS_CAPABILITY => {
+                let want = String::decode(payload)?;
+                self.capabilities().contains(&want).encode()
+            }
+            // Guest `capabilities()` expects bare Vec<String> on the wire.
+            o if o == op::core::CAPABILITIES => self.capabilities().encode(),
+            _ => Err(HmbError::UnsupportedOp),
+        }
+    }
+}
+
+impl hmb_sdk::Transport for HmbNative {
+    fn call(&self, dom: &str, op: u32, payload: &[u8]) -> Result<Vec<u8>> {
+        self.dispatch(dom, op, payload)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hmb_sdk::Transport as _;
+    #[test]
+    fn defaults_deny_privileged() {
+        let p = PermissionPolicy::default();
+        assert!(p.check("any", capability::CORE_READ));
+        assert!(!p.check("any", capability::COMMANDS_RUN));
+        assert!(!p.check("any", capability::AUDIO_MIC));
+        assert!(!p.check("any", capability::NET_UDP));
+        assert_eq!(p.require("any", capability::COMMANDS_RUN), Err(HmbError::PermissionDenied));
+        let n = HmbNative::default();
+        assert_eq!(n.dispatch(domain::AUDIO_MIC, op::audio::STREAM_OPEN, &[]), Err(HmbError::PermissionDenied));
+        assert_eq!(n.dispatch(domain::NET_UDP, op::net_udp::SEND, &[]), Err(HmbError::PermissionDenied));
+    }
+    #[test]
+    fn grant_allows_privileged() {
+        let mut p = PermissionPolicy::default();
+        p.grant("voicechat", capability::AUDIO_MIC);
+        assert!(p.check("voicechat", capability::AUDIO_MIC));
+        assert!(!p.check("other", capability::AUDIO_MIC));
+        let mut n = HmbNative::with_permissions(p);
+        n.mod_id = "voicechat".into();
+        // Granted: passes gate, then hits UnsupportedOp (no audio backend yet).
+        assert_eq!(n.dispatch(domain::AUDIO_MIC, op::audio::STREAM_OPEN, &[]), Err(HmbError::UnsupportedOp));
+    }
+    #[test]
+    fn sdk_has_capability_roundtrip() {
+        let n = HmbNative::default();
+        assert!(hmb_sdk::has_capability(&n, domain::CORE));
+        assert!(!hmb_sdk::has_capability(&n, "hmb:nope/v1"));
+        assert_eq!(hmb_sdk::protocol_version(&n).unwrap(), hmb_protocol::PROTOCOL_VERSION);
+        assert_eq!(hmb_sdk::capabilities(&n).unwrap(), n.capabilities());
+        assert!(hmb_sdk::is_available(&n));
+    }
+    #[test]
+    fn unknown_domain_and_op() {
+        let n = HmbNative::default();
+        assert_eq!(n.dispatch("hmb:nope/v1", 1, &[]), Err(HmbError::UnsupportedDomain));
+        assert_eq!(n.dispatch(domain::CORE, 999, &[]), Err(HmbError::UnsupportedOp));
+        assert_eq!(EngineBackend::new().call(domain::CORE, 1, &[]), Err(HmbError::BackendUnavailable));
+    }
+}

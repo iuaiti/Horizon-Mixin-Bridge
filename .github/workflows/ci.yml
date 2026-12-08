@@ -1,0 +1,19 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python structural checks
+        run: python3 scripts/check.py
+      - name: Cargo test
+        run: cargo test --workspace
+      - name: Cargo build
+        run: cargo build --workspace
