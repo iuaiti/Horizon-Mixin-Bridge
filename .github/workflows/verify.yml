@@ -28,7 +28,7 @@ jobs:
           git -C horizon-src checkout -q --detach FETCH_HEAD
           test "$(git -C horizon-src rev-parse HEAD)" = "$HORIZON_REV"
           echo "horizon-src at $(git -C horizon-src rev-parse HEAD)"
-          find horizon-src -type l -exec sh -c 'for f; do t=$(readlink "$f"); rm "$f"; cp -L "$t" "$f"; done' sh {} +
+          find horizon-src -type l | while read -r f; do d=$(dirname "$f"); base=$(basename "$f"); tgt=$(readlink "$f"); rm "$f"; cp -L "$d/$tgt" "$d/$base.tmp"; mv "$d/$base.tmp" "$d/$base"; done
           find horizon-src -type l | head
       - name: Fetch pinned horizon-mixins from GitLab
         run: |
