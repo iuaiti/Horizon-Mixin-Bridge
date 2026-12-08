@@ -1,21 +1,10 @@
 [package]
-name = "hmb-native"
-version.workspace = true
+name = "mod-hmb"
+version = "0.1.0"
 edition = "2024"
-license.workspace = true
+license = "MIT"
+publish = false
 description = "Horizon Mixin Bridge v0.1 host-side native bridge: dispatch, permissions, session Hooks"
 
-[features]
-default = []
-# Real native mod against the pinned SDK. ponytail: no path dep on
-# horizon-mod-api: the launcher supplies mod_api as --extern (only
-# mod_points, an empty crate, is passed unconditionally). A path dep
-# under .horizon/ breaks manifest resolution whenever the SDK is not
-# fetched (GitHub CI cargo test). The launcher builds with
-# --features horizon after fetching the pinned SDK; upgrade path:
-# declare the path dep once CI fetches the SDK before cargo test.
-horizon = []
-
 [dependencies]
-hmb-protocol.workspace = true
-hmb-sdk.workspace = true
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }

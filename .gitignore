@@ -30,3 +30,6 @@ __pycache__/
 # Generated .hmod packages (CI uploads them as artifacts)
 *.hmod
 *.hmod.partial
+
+# Fetched Horizon SDK (cargo horizon-mod / verify staging)
+.horizon/

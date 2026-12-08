@@ -1,8 +1,15 @@
-//! HMB v0.1 host-side native bridge. Depends on `hmb-protocol` (+ `hmb-sdk` types).
+//! HMB v0.1 host-side native bridge (standalone `mod-hmb` launcher mod).
+//!
+//! The launcher refuses workspace path deps, so `hmb-protocol` and the
+//! `hmb-sdk` transport surface are vendored as `crate::protocol` /
+//! `crate::sdk` modules in this crate.
 //!
 //! Engine wiring is intentionally NOT faked: see `EngineBackend` TODO below.
 
-use hmb_protocol::{
+pub mod protocol;
+pub mod sdk;
+
+use crate::protocol::{
     domain, limits, op, HmbError, Result, SessionEpoch, WireDecode, WireEncode,
 };
 use std::collections::HashSet;
@@ -124,7 +131,7 @@ impl HmbNative {
 
     fn dispatch_core(&self, op: u32, payload: &[u8]) -> Result<Vec<u8>> {
         match op {
-            o if o == op::core::PROTOCOL_VERSION => hmb_protocol::PROTOCOL_VERSION.encode(),
+            o if o == op::core::PROTOCOL_VERSION => crate::protocol::PROTOCOL_VERSION.encode(),
             o if o == op::core::HAS_CAPABILITY => {
                 let want = String::decode(payload)?;
                 self.capabilities().contains(&want).encode()
@@ -136,7 +143,7 @@ impl HmbNative {
     }
 }
 
-impl hmb_sdk::Transport for HmbNative {
+impl crate::sdk::Transport for HmbNative {
     fn call(&self, dom: &str, op: u32, payload: &[u8]) -> Result<Vec<u8>> {
         self.dispatch(dom, op, payload)
     }
@@ -171,11 +178,11 @@ mod tests {
     #[test]
     fn sdk_has_capability_roundtrip() {
         let n = HmbNative::default();
-        assert!(hmb_sdk::has_capability(&n, domain::CORE));
-        assert!(!hmb_sdk::has_capability(&n, "hmb:nope/v1"));
-        assert_eq!(hmb_sdk::protocol_version(&n).unwrap(), hmb_protocol::PROTOCOL_VERSION);
-        assert_eq!(hmb_sdk::capabilities(&n).unwrap(), n.capabilities());
-        assert!(hmb_sdk::is_available(&n));
+        assert!(crate::sdk::has_capability(&n, domain::CORE));
+        assert!(!crate::sdk::has_capability(&n, "hmb:nope/v1"));
+        assert_eq!(crate::sdk::protocol_version(&n).unwrap(), crate::protocol::PROTOCOL_VERSION);
+        assert_eq!(crate::sdk::capabilities(&n).unwrap(), n.capabilities());
+        assert!(crate::sdk::is_available(&n));
     }
     #[test]
     fn unknown_domain_and_op() {
@@ -186,25 +193,22 @@ mod tests {
     }
 }
 
-#[cfg(feature = "horizon")]
 use mod_api::Hooks;
 
 /// Hooks methods take `&self`; the epoch lives behind a Mutex.
 /// ponytail: global singleton, one bridge per process is the design.
-#[cfg(feature = "horizon")]
 static SESSION: std::sync::LazyLock<std::sync::Mutex<HmbNative>> =
     std::sync::LazyLock::new(|| std::sync::Mutex::new(HmbNative::new()));
 
-#[cfg(feature = "horizon")]
 #[derive(Default)]
 pub struct HmbHooks;
 
 /// Real native-mod Hooks (SPEC section 4.7), signatures per pinned SDK
 /// 11cd4438 (surface.json): advance `session_epoch` on login; teardown
-/// hooks are no-ops until the wasm transport lands. The launcher (and
-/// the verify workflow) builds this crate with `--features horizon` and
-/// supplies `mod_api`; plain GitHub CI builds the feature off.
-#[cfg(feature = "horizon")]
+/// hooks are no-ops until the wasm transport lands. Unconditional: the
+/// launcher prebuilt route refuses mods with a nonempty [features]
+/// table and always passes `mod_api` as an extern, so a feature gate
+/// would be dead code in both builds.
 #[mod_api::horizon_mod]
 impl Hooks for HmbHooks {
     fn client_player_logging_in(

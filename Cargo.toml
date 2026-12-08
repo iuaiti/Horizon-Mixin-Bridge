@@ -3,7 +3,6 @@ resolver = "2"
 members = [
     "crates/hmb-protocol",
     "crates/hmb-sdk",
-    "crates/hmb-native",
 ]
 
 [workspace.package]
@@ -13,4 +12,3 @@ license = "MIT"
 
 [workspace.dependencies]
 hmb-protocol = { path = "crates/hmb-protocol" }
-hmb-sdk = { path = "crates/hmb-sdk" }

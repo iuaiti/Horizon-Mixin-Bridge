@@ -164,43 +164,20 @@ jobs:
             find /tmp/hmb-verify/applied -maxdepth 3 | head -n 80
             exit 1
           fi
-      - name: Compile --features horizon against pinned mod_api (scratch workspace)
+      - name: Compile standalone mod against fetched SDK layout
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import pathlib, shutil
-          root = pathlib.Path.cwd()
-          dst = pathlib.Path("/tmp/hmb-check")
-          if dst.exists():
-              shutil.rmtree(dst)
-          for c in ["hmb-native", "hmb-protocol", "hmb-sdk"]:
-              shutil.copytree(root / "crates" / c, dst / c)
-          api = root / "horizon-src" / "crates" / "horizon-mod-api"
-          lines = [
-              "[workspace]",
-              'members = ["hmb-native", "hmb-protocol", "hmb-sdk"]',
-              'resolver = "2"', "",
-              "[workspace.package]", 'version = "0.1.0"', 'edition = "2024"', 'license = "MIT"', 'rust-version = "1.95"', "",
-              "[workspace.dependencies]",
-              'hmb-protocol = { path = "hmb-protocol" }',
-              'hmb-sdk = { path = "hmb-sdk" }',
-              'horizon-mod-api = { path = "' + str(api) + '" }', "",
-              "[workspace.lints.clippy]",
-              'too_many_arguments = "allow"',
-              'type_complexity = "allow"',
-              'needless_range_loop = "allow"',
-              'large_enum_variant = "allow"', "",
-          ]
-          (dst / "Cargo.toml").write_text(chr(10).join(lines) + chr(10))
-          p = dst / "hmb-native" / "Cargo.toml"
-          t = p.read_text()
-          t = t.replace("hmb-sdk.workspace = true", "hmb-sdk.workspace = true" + chr(10) + "horizon-mod-api.workspace = true")
-          p.write_text(t)
-          print((dst / "Cargo.toml").read_text())
-          print("--- patched hmb-native Cargo.toml ---")
-          print(t)
-          PY
-          cargo check --features horizon --manifest-path /tmp/hmb-check/Cargo.toml -p hmb-native 2>&1 | tail -n 120
+          rustup target add wasm32-unknown-unknown
+          rm -rf /tmp/hmb-mod-stage
+          mkdir -p /tmp/hmb-mod-stage
+          cp -R crates/hmb-native/. /tmp/hmb-mod-stage/
+          # Build exactly the layout cargo horizon-mod fetches into
+          # .horizon/sdk/api/ (workspace keys resolved, generated/ carried,
+          # pruned Cargo.lock) from the pinned Horizon checkout.
+          python3 horizon-src/tools/sdk_api_source.py build /tmp/hmb-mod-stage/.horizon/sdk/api
+          cp /tmp/hmb-mod-stage/.horizon/sdk/api/Cargo.lock /tmp/hmb-mod-stage/Cargo.lock
+          cargo test --manifest-path /tmp/hmb-mod-stage/Cargo.toml
+
       - name: Upload verify artifact
         if: always()
         uses: actions/upload-artifact@v7
