@@ -187,7 +187,7 @@ mod tests {
 }
 
 #[cfg(feature = "horizon")]
-use mod_api::{ClientHost, Hooks};
+use mod_api::Hooks;
 
 /// Hooks methods take `&self`; the epoch lives behind a Mutex.
 /// ponytail: global singleton, one bridge per process is the design.
@@ -198,16 +198,17 @@ static SESSION: std::sync::Mutex<HmbNative> = std::sync::Mutex::new(HmbNative::n
 #[derive(Default)]
 pub struct HmbHooks;
 
-/// Real native-mod Hooks (SPEC section 4.7): advance `session_epoch` on
-/// login; teardown hooks are no-ops until the wasm transport lands. The
-/// launcher builds this crate with `--features horizon` and supplies
-/// `mod_api` as `--extern`; GitHub CI builds the feature off.
+/// Real native-mod Hooks (SPEC section 4.7), signatures per pinned SDK
+/// 11cd4438 (surface.json): advance `session_epoch` on login; teardown
+/// hooks are no-ops until the wasm transport lands. The launcher (and
+/// the verify workflow) builds this crate with `--features horizon` and
+/// supplies `mod_api`; plain GitHub CI builds the feature off.
 #[cfg(feature = "horizon")]
 #[mod_api::horizon_mod]
 impl Hooks for HmbHooks {
     fn client_player_logging_in(
         &self,
-        _host: &mut dyn ClientHost,
+        _host: &mut dyn mod_api::ClientHost,
         _event: &mut mod_api::ClientPlayerLoggingInEvent<'_>,
     ) {
         if let Ok(mut s) = SESSION.lock() {
@@ -215,18 +216,22 @@ impl Hooks for HmbHooks {
         }
     }
 
-    fn client_disconnecting(&self, _host: &mut dyn ClientHost) {
+    fn client_disconnecting(&self, _host: &mut dyn mod_api::ClientHost) {
         // Teardown (streams/sockets/handles) lands with the section 5.4
         // backends; the epoch advance on next login invalidates handles.
     }
 
-    fn client_player_logging_out(&self, _host: &mut dyn ClientHost) {
+    fn client_player_logging_out(
+        &self,
+        _host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ClientPlayerLoggingOutEvent<'_>,
+    ) {
         // Same teardown point as client_disconnecting (SPEC section 4.7).
     }
 
     fn client_level_unload(
         &self,
-        _host: &mut dyn ClientHost,
+        _host: &mut dyn mod_api::ClientHost,
         _event: &mut mod_api::ClientLevelUnloadEvent<'_>,
     ) {
         // World-scoped caches clear here once they exist; the network

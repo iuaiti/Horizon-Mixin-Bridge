@@ -1,0 +1,127 @@
+name: Verify pinned SDK
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  HORIZON_REV: "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
+  MIXINS_REV: "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+  CARGO_TERM_COLOR: "never"
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout HMB (this repo)
+        uses: actions/checkout@v7
+      - name: Install pinned Rust 1.99.1
+        uses: dtolnay/rust-toolchain@1.99.1
+      - name: Fetch pinned Horizon source from GitLab
+        run: |
+          set -euo pipefail
+          mkdir horizon-src
+          git -C horizon-src init -q
+          git -C horizon-src remote add origin https://gitlab.com/horizon-rust/horizon.git
+          git -C horizon-src fetch -q --depth 1 origin "$HORIZON_REV"
+          git -C horizon-src checkout -q --detach FETCH_HEAD
+          test "$(git -C horizon-src rev-parse HEAD)" = "$HORIZON_REV"
+          echo "horizon-src at $(git -C horizon-src rev-parse HEAD)"
+      - name: Fetch pinned horizon-mixins from GitLab
+        run: |
+          set -euo pipefail
+          mkdir horizon-mixins-src
+          git -C horizon-mixins-src init -q
+          git -C horizon-mixins-src remote add origin https://gitlab.com/horizon-rust/horizon-mixins.git
+          git -C horizon-mixins-src fetch -q --depth 1 origin "$MIXINS_REV"
+          git -C horizon-mixins-src checkout -q --detach FETCH_HEAD
+          test "$(git -C horizon-mixins-src rev-parse HEAD)" = "$MIXINS_REV"
+          echo "horizon-mixins-src at $(git -C horizon-mixins-src rev-parse HEAD)"
+      - name: Build horizon-mixins tool from pinned source
+        run: |
+          set -euo pipefail
+          cargo build --locked --manifest-path horizon-mixins-src/crates/horizon-mixins-cli/Cargo.toml
+          horizon-mixins-src/target/debug/horizon-mixins --version
+      - name: Prepare flat hmb mod bundle for the mixins tool
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/hmb-verify
+          mkdir -p /tmp/hmb-verify/mods/hmb/src/mixins
+          cp crates/hmb-native/src/lib.rs /tmp/hmb-verify/mods/hmb/src/lib.rs
+          cp crates/hmb-native/src/mixins/tick_head.rs /tmp/hmb-verify/mods/hmb/src/mixins/tick_head.rs
+          python3 - <<'PY'
+          import tomllib, pathlib
+          m = tomllib.loads(pathlib.Path("crates/hmb-native/horizon-mod.toml").read_text())
+          row = m["native"]["mixin"][0]
+          lt = chr(60); gt = chr(62); sq = chr(39); dq = chr(34)
+          tgt = "horizon_client::game::block_entity_ticks::Game" + lt + sq + "_" + gt + "::tick_block_entities"
+          lines = [
+              "[mod]",
+              "id = " + dq + m["id"] + dq,
+              "version = " + dq + m["version"] + dq,
+              "",
+              "[compatibility]",
+              "horizon_revision = " + dq + m["native"]["horizon"] + dq,
+              "",
+              "[[injection]]",
+              "id = " + dq + row["id"] + dq,
+              "target = " + dq + tgt + dq,
+              "kind = " + dq + row["kind"] + dq,
+              "helper = " + dq + row["helper"] + dq,
+              "bindings = [{ name = " + dq + "game" + dq + ", ty = " + dq + "&mut Game" + lt + sq + "_" + gt + dq + ", value = " + dq + "&mut *self" + dq + " }]",
+              "",
+          ]
+          out = pathlib.Path("/tmp/hmb-verify/mods/hmb/horizon-mixin.toml")
+          out.write_text(chr(10).join(lines))
+          print(out.read_text())
+          PY
+      - name: horizon-mixins plan (validate tick_head on pristine source)
+        run: |
+          set -euo pipefail
+          horizon-mixins-src/target/debug/horizon-mixins plan --workspace horizon-src --mods /tmp/hmb-verify/mods --out /tmp/hmb-verify/plan.json
+          tail -c 4000 /tmp/hmb-verify/plan.json; echo
+      - name: horizon-mixins apply (stage transformed source)
+        run: |
+          set -euo pipefail
+          horizon-mixins-src/target/debug/horizon-mixins apply --workspace horizon-src --mods /tmp/hmb-verify/mods --out /tmp/hmb-verify/applied
+          find /tmp/hmb-verify/applied -maxdepth 2 | head -n 40
+      - name: Compile --features horizon against pinned mod_api (scratch workspace)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, shutil
+          root = pathlib.Path.cwd()
+          dst = pathlib.Path("/tmp/hmb-check")
+          if dst.exists():
+              shutil.rmtree(dst)
+          for c in ["hmb-native", "hmb-protocol", "hmb-sdk"]:
+              shutil.copytree(root / "crates" / c, dst / c)
+          api = root / "horizon-src" / "crates" / "horizon-mod-api"
+          lines = [
+              "[workspace]",
+              'members = ["hmb-native", "hmb-protocol", "hmb-sdk"]',
+              'resolver = "2"', "",
+              "[workspace.package]", 'version = "0.1.0"', 'edition = "2024"', 'license = "MIT"', "",
+              "[workspace.dependencies]",
+              'hmb-protocol = { path = "hmb-protocol" }',
+              'hmb-sdk = { path = "hmb-sdk" }',
+              'horizon-mod-api = { path = "' + str(api) + '" }',
+          ]
+          (dst / "Cargo.toml").write_text(chr(10).join(lines) + chr(10))
+          p = dst / "hmb-native" / "Cargo.toml"
+          t = p.read_text()
+          t = t.replace("hmb-sdk.workspace = true", "hmb-sdk.workspace = true" + chr(10) + "horizon-mod-api.workspace = true")
+          p.write_text(t)
+          print((dst / "Cargo.toml").read_text())
+          print("--- patched hmb-native Cargo.toml ---")
+          print(t)
+          PY
+          cargo check --features horizon --manifest-path /tmp/hmb-check/Cargo.toml -p hmb-native 2>&1 | tail -n 120
+      - name: Upload plan artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hmb-verify-${{ github.sha }}
+          path: /tmp/hmb-verify/plan.json
+          if-no-files-found: ignore
