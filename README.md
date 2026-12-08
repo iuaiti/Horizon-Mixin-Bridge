@@ -107,8 +107,7 @@ impl Hooks for WelcomeStatsMod {
 - [ ] v0.3+ — `hmb:ext.*` curated engine mixin extensions
 - [ ] Optional — `hmb:audio.*` / `hmb:net.udp/v1` hardware I/O and voice transport (SPEC §5.4)
 
-See [SPEC.md](SPEC.md) for the full architecture specification.
-Tài liệu sử dụng đầy đủ (cài đặt, build, kiểm tra, dùng trong code, xử lý lỗi): [docs/USAGE.md](docs/USAGE.md).
+See [SPEC.md](SPEC.md) for the full architecture specification. For installation, building, testing, code usage, and troubleshooting, see the complete usage guide: [docs/USAGE.md](docs/USAGE.md).
 
 
 ## License
