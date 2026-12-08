@@ -57,7 +57,7 @@ jobs:
           m = tomllib.loads(pathlib.Path("crates/hmb-native/horizon-mod.toml").read_text())
           row = m["native"]["mixin"][0]
           lt = chr(60); gt = chr(62); sq = chr(39); dq = chr(34)
-          tgt = "horizon_client::game::block_entity_ticks::Game" + lt + sq + "_" + gt + "::tick_block_entities"
+          tgt = "horizon_client::game::block_entity_ticks::Game::tick_block_entities"
           lines = [
               "[mod]",
               "id = " + dq + m["id"] + dq,
