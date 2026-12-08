@@ -53,7 +53,7 @@ pub fn capabilities<T: Transport>(t: &T) -> Result<Vec<String>> {
 
 pub mod services {
     pub mod server {
-        use crate::protocol::{domain, op, Result, WireDecode, WireEncode};
+        use crate::protocol::{domain, op, Result, WireDecode};
         use crate::sdk::{Transport, ServerHostWitness};
         /// Count of loaded levels via `services.server/v1`. Server-side only.
         pub fn list_levels<T: Transport>(t: &T, _host: &dyn ServerHostWitness) -> Result<usize> {
@@ -62,7 +62,7 @@ pub mod services {
         }
     }
     pub mod client {
-        use crate::protocol::{domain, op, Result, WireDecode, WireEncode};
+        use crate::protocol::{domain, op, Result, WireDecode};
         use crate::sdk::{Transport, ClientHostWitness};
         /// Count of managed instance groups. Client-side only.
         pub fn instance_groups<T: Transport>(t: &T, _host: &dyn ClientHostWitness) -> Result<usize> {
