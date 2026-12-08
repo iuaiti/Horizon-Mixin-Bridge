@@ -216,17 +216,13 @@ impl Hooks for HmbHooks {
         }
     }
 
-    fn client_disconnecting(&self, _host: &mut dyn mod_api::ClientHost) {
-        // Teardown (streams/sockets/handles) lands with the section 5.4
-        // backends; the epoch advance on next login invalidates handles.
-    }
-
     fn client_player_logging_out(
         &self,
         _host: &mut dyn mod_api::ClientHost,
         _event: &mut mod_api::ClientPlayerLoggingOutEvent<'_>,
     ) {
-        // Same teardown point as client_disconnecting (SPEC section 4.7).
+        // Teardown point (SPEC section 4.7): streams/sockets drop here;
+        // the epoch advance on next login invalidates stale handles.
     }
 
     fn client_level_unload(
