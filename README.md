@@ -108,6 +108,8 @@ impl Hooks for WelcomeStatsMod {
 - [ ] Optional — `hmb:audio.*` / `hmb:net.udp/v1` hardware I/O and voice transport (SPEC §5.4)
 
 See [SPEC.md](SPEC.md) for the full architecture specification.
+Tài liệu sử dụng đầy đủ (cài đặt, build, kiểm tra, dùng trong code, xử lý lỗi): [docs/USAGE.md](docs/USAGE.md).
+
 
 ## License
 
