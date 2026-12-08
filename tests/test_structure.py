@@ -54,7 +54,7 @@ class TestProtocol(unittest.TestCase):
             self.assertIn(needle, self.src)
 
     def test_vendored_into_native_mod(self):
-        vendored = read("crates/hmb-native/src/protocol.rs")
+        vendored = read("crates/hmb-native/src/vendored/protocol.rs")
         for needle in ("PROTOCOL_VERSION", "hmb:core/v1", "BackendUnavailable"):
             self.assertIn(needle, vendored)
 
@@ -70,7 +70,7 @@ class TestProtocol(unittest.TestCase):
 
 class TestSdk(unittest.TestCase):
     def test_transport_trait_and_has_capability(self):
-        for rel in ("crates/hmb-sdk/src/lib.rs", "crates/hmb-native/src/sdk.rs"):
+        for rel in ("crates/hmb-sdk/src/lib.rs", "crates/hmb-native/src/vendored/sdk.rs"):
             src = read(rel)
             self.assertIn("trait Transport", src, rel)
             self.assertIn("fn has_capability", src, rel)

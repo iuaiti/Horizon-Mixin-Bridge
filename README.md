@@ -12,7 +12,7 @@
 > `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`) with a verified HEAD mixin
 > row. Because the launcher refuses workspace dependencies, the
 > protocol/SDK surface is vendored into `hmb-native` as
-> `src/protocol.rs` / `src/sdk.rs`. The WASM transport
+> `src/vendored/protocol.rs` / `src/vendored/sdk.rs`. The WASM transport
 > (`hmb_call` namespace) is still blocked
 > upstream: the instantiation seam is not mixinable on this build — see
 > the status table below.
@@ -70,7 +70,7 @@ CI runs the same commands on GitHub Actions.
 
 ## Usage
 
-Minimal consumer pattern (SPEC §5.1): check the capability first, and degrade
+Minimal consumer pattern (SPEC section 5.1; compilable example: `crates/hmb-sdk/examples/welcome_stats.rs`): check the capability first, and degrade
 gracefully if `hmb-native` is not installed.
 
 > [!IMPORTANT]

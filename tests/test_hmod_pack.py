@@ -27,11 +27,11 @@ class TestHmodPack(unittest.TestCase):
         with zipfile.ZipFile(out) as z:
             names = z.namelist()
             self.assertEqual(names[0], "horizon-mod.toml")
-            self.assertEqual(set(names), {"horizon-mod.toml", "Cargo.toml", "src/lib.rs", "src/protocol.rs", "src/sdk.rs", "src/mixins/tick_head.rs"})
+            self.assertEqual(set(names), {"horizon-mod.toml", "Cargo.toml", "src/lib.rs", "src/mixins/tick_head.rs", "src/vendored/protocol.rs", "src/vendored/sdk.rs"})
             for n in names:
                 self.assertFalse(n.startswith("/"), n)
                 self.assertNotIn("..", n.split("/"), n)
-                self.assertTrue(set(n.split("/")) <= {"horizon-mod.toml", "Cargo.toml", "src", "lib.rs", "protocol.rs", "sdk.rs", "mixins", "tick_head.rs"}, n)
+                self.assertTrue(set(n.split("/")) <= {"horizon-mod.toml", "Cargo.toml", "src", "lib.rs", "protocol.rs", "sdk.rs", "mixins", "tick_head.rs", "vendored"}, n)
             manifest = tomllib.loads(z.read("horizon-mod.toml").decode())
         self.assertEqual(manifest["id"], "hmb")
         self.assertEqual(manifest["api"], "0.2")

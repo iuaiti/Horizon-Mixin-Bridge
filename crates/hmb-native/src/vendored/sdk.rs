@@ -1,6 +1,4 @@
-//! HMB v0.1 guest-side SDK, vendored as `crate::sdk` in the standalone
-//! `mod-hmb` crate (the standalone `hmb-sdk` crate remains the reference
-//! implementation for WASM authors). It depends only on `crate::protocol`.
+//! HMB v0.1 guest-side SDK. Depends only on `hmb-protocol`.
 //!
 //! TODO(sdk-available): replace marker host traits with real `mod_api` host
 //! types (`Host` / `ServerHost` / `ClientHost`) once the Horizon SDK is

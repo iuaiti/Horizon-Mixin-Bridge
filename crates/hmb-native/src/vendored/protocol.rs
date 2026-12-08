@@ -1,9 +1,8 @@
 //! Horizon Mixin Bridge (HMB) v0.1 wire protocol.
 //!
-//! Vendored into the standalone `mod-hmb` crate (launcher mods cannot
-//! take workspace path deps). Little-endian, self-delimiting placeholder
-//! codec mirroring `mod_api::Wire` for pinned SDK
-//! `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`. No external crates.
+//! Standalone placeholder codec: little-endian, self-delimiting. Swap for
+//! `mod_api::Wire` when the Horizon SDK (`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`,
+//! surface hash `c29e23458b3acddd87c25a24d7699b97`) is wired in. No external crates.
 
 use std::fmt;
 

@@ -17,6 +17,8 @@ jobs:
         run: cargo test --workspace
       - name: Cargo build
         run: cargo build --workspace
+      - name: Check example
+        run: cargo check --example welcome_stats -p hmb-sdk
       - name: Pack .hmod
         run: python3 scripts/pack_hmod.py
       - name: Upload .hmod artifact

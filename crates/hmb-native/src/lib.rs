@@ -6,7 +6,9 @@
 //!
 //! Engine wiring is intentionally NOT faked: see `EngineBackend` TODO below.
 
+#[path = "vendored/protocol.rs"]
 pub mod protocol;
+#[path = "vendored/sdk.rs"]
 pub mod sdk;
 
 use crate::protocol::{
@@ -237,5 +239,43 @@ impl Hooks for HmbHooks {
     ) {
         // World-scoped caches clear here once they exist; the network
         // session (and epoch) survives dimension changes (SPEC 4.7).
+    }
+}
+
+/// Native harness entry point (no WASM transport needed).
+/// Accepts `domain|op|payload_hex` (payload_hex optional) and returns lowercase hex.
+pub fn dispatch_line(input: &str) -> Result<String> {
+    let mut parts = input.trim().split('|');
+    let dom = parts.next().filter(|v| !v.is_empty()).ok_or(HmbError::WireDecode)?;
+    let op_s = parts.next().ok_or(HmbError::WireDecode)?;
+    let op: u32 = op_s.trim().parse().map_err(|_| HmbError::WireDecode)?;
+    let hexs = parts.next().unwrap_or("");
+    let payload = unhex(hexs)?;
+    let out = SESSION.lock().map_err(|_| HmbError::EngineError("session lock poisoned".into()))?.dispatch(dom, op, &payload)?;
+    Ok(hex(&out))
+}
+fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
+fn unhex(s: &str) -> Result<Vec<u8>> {
+    let s = s.trim();
+    if s.len() % 2 != 0 { return Err(HmbError::WireDecode); }
+    let mut out = Vec::with_capacity(s.len()/2);
+    let bs = s.as_bytes();
+    for i in (0..bs.len()).step_by(2) {
+        let hi = (bs[i] as char).to_digit(16).ok_or(HmbError::WireDecode)?;
+        let lo = (bs[i+1] as char).to_digit(16).ok_or(HmbError::WireDecode)?;
+        out.push(((hi << 4) | lo) as u8);
+    }
+    Ok(out)
+}
+#[cfg(test)]
+mod harness_tests {
+    use super::*;
+    #[test]
+    fn harness_dispatch_line_core() {
+        assert_eq!(dispatch_line("hmb:core/v1|1|").unwrap(), "01000000");
+    }
+    #[test]
+    fn harness_denies_by_default() {
+        assert_eq!(dispatch_line("hmb:services.server/v1|2|"), Err(HmbError::PermissionDenied));
     }
 }

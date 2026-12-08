@@ -178,7 +178,7 @@ dependency (`workspace source is refused`), so a native mod must be a
 standalone crate that declares its own version/edition/license and
 depends only on the fetched SDK at
 `.horizon/sdk/api/crates/horizon-mod-api`. The protocol and SDK
-surface are vendored into `src/protocol.rs` and `src/sdk.rs` so the
+surface are vendored into `src/vendored/protocol.rs` and `src/vendored/sdk.rs` so the
 mod is self-contained; the standalone root crates remain for WASM
 mod authors.
 
@@ -218,8 +218,8 @@ horizon-mod.toml
 Cargo.toml
 src/lib.rs
 src/mixins/tick_head.rs
-src/protocol.rs
-src/sdk.rs
+src/vendored/protocol.rs
+src/vendored/sdk.rs
 ```
 
 ---
@@ -658,7 +658,7 @@ vendored copy use the witness traits without importing them (the
 original `use super::super::*` does not become explicit imports when
 vendored).
 
-Fix: ensure `crates/hmb-native/src/sdk.rs` has
+Fix: ensure `crates/hmb-native/src/vendored/sdk.rs` has
 `use crate::sdk::{Transport, ServerHostWitness};` in
 `services::server` and
 `use crate::sdk::{Transport, ClientHostWitness};` in
