@@ -80,9 +80,9 @@ impl Default for HmbNative {
 
 /// TODO(engine-wiring): mount the `"hmb"` host module on the Wasmtime
 /// `Linker` via `horizon-mixins` hooks into `horizon_mod_wasm` (SPEC §3.2
-/// Option B), or register `mod_points` points (Option A — verify first).
-/// Until the SDK/host surface is vendored and verified, every engine-backed
-/// op returns `BackendUnavailable` rather than faking success.
+/// Option B). `mod_points` (Option A) is dead upstream on `11cd4438`.
+/// Until the instantiation seam is marked `#[replaceable]` upstream, every
+/// engine-backed op returns `BackendUnavailable` rather than faking success.
 pub struct EngineBackend;
 impl EngineBackend {
     pub fn new() -> Self { Self }
@@ -183,5 +183,54 @@ mod tests {
         assert_eq!(n.dispatch("hmb:nope/v1", 1, &[]), Err(HmbError::UnsupportedDomain));
         assert_eq!(n.dispatch(domain::CORE, 999, &[]), Err(HmbError::UnsupportedOp));
         assert_eq!(EngineBackend::new().call(domain::CORE, 1, &[]), Err(HmbError::BackendUnavailable));
+    }
+}
+
+#[cfg(feature = "horizon")]
+mod horizon_hooks {
+    //! Real native-mod Hooks (SPEC §4.7): advance `session_epoch` on login,
+    //! no-op teardown hooks until the wasm transport lands. The launcher
+    //! builds this crate with `--features horizon` after fetching the pinned
+    //! SDK into `.horizon/sdk/`; GitHub CI builds the feature off.
+    use super::HmbNative;
+    use mod_api::{ClientHost, Hooks};
+    use std::sync::Mutex;
+
+    /// Hooks methods take `&self`; the epoch lives behind a Mutex.
+    /// ponytail: global singleton, one bridge per process is the design.
+    static SESSION: Mutex<HmbNative> = Mutex::new(HmbNative::new());
+
+    #[derive(Default)]
+    pub struct HmbHooks;
+
+    #[mod_api::horizon_mod]
+    impl Hooks for HmbHooks {
+        fn client_player_logging_in(
+            &self,
+            _host: &mut dyn ClientHost,
+            _event: &mut mod_api::ClientPlayerLoggingInEvent<'_>,
+        ) {
+            if let Ok(mut s) = SESSION.lock() {
+                s.advance_session();
+            }
+        }
+
+        fn client_disconnecting(&self, _host: &mut dyn ClientHost) {
+            // Teardown (streams/sockets/handles) lands with the §5.4 backends;
+            // the epoch advance on next login invalidates stale handles.
+        }
+
+        fn client_player_logging_out(&self, _host: &mut dyn ClientHost) {
+            // Same teardown point as client_disconnecting (SPEC §4.7).
+        }
+
+        fn client_level_unload(
+            &self,
+            _host: &mut dyn ClientHost,
+            _event: &mut mod_api::ClientLevelUnloadEvent<'_>,
+        ) {
+            // World-scoped caches clear here once they exist; the network
+            // session (and epoch) survives dimension changes (SPEC §4.7).
+        }
     }
 }

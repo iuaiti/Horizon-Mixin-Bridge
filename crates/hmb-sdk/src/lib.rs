@@ -7,8 +7,9 @@
 
 use hmb_protocol::{domain, op, Result, WireDecode, WireEncode};
 
-/// Pluggable bridge transport. Production wires this to WASM `hmb_call` /
-/// `mod_points`; tests use fakes. Errors degrade per SPEC §3.2 `if_installed`.
+/// Pluggable bridge transport. Production wires this to WASM `hmb_call`
+/// (SPEC §3.2 Option B; `mod_points` is dead upstream). Tests use fakes.
+/// Errors degrade per SPEC §3.2 `if_installed`.
 pub trait Transport {
     fn call(&self, domain: &str, op: u32, payload: &[u8]) -> Result<Vec<u8>>;
 }

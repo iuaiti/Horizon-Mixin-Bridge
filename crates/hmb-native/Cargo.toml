@@ -1,10 +1,22 @@
 [package]
 name = "hmb-native"
 version.workspace = true
-edition.workspace = true
+edition = "2024"
 license.workspace = true
-description = "Horizon Mixin Bridge v0.1 host-side native bridge: dispatch, permissions, engine TODO"
+description = "Horizon Mixin Bridge v0.1 host-side native bridge: dispatch, permissions, session Hooks"
+
+[features]
+default = []
+# Real native mod against the pinned SDK. ponytail: the path dep lives under
+# cfg(any()) so it is never resolved when the SDK is absent (GitHub CI runs
+# cargo test with no .horizon/ dir); the launcher fetches the SDK into
+# .horizon/sdk/ and builds with --features horizon. Upgrade path: drop the
+# cfg(any()) wrapper once CI fetches the pinned SDK.
+horizon = ["dep:horizon-mod-api"]
 
 [dependencies]
 hmb-protocol.workspace = true
 hmb-sdk.workspace = true
+
+[target."cfg(any())".dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api", optional = true }

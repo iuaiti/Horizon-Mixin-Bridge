@@ -6,9 +6,12 @@
 
 > [!IMPORTANT]
 > **Status: v0.1 core implemented.** `hmb-protocol`, `hmb-sdk`, and
-> `hmb-native` compile and test standalone, with no Horizon SDK dependency
-> yet. Wiring `hmb-native` into the Horizon engine (mixin / Wasmtime
-> linker) is pending upstream verification — see the status table below.
+> `hmb-native` compile and test standalone; `hmb-native` is also a real
+> native mod pinned to Horizon `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`
+> (mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`) with a verified HEAD
+> mixin row. The WASM transport (`hmb_call` namespace) is still blocked
+> upstream: the instantiation seam is not mixinable on this build — see
+> the status table below.
 
 ## What is HMB?
 
@@ -26,16 +29,17 @@ stay in the WASM ecosystem without Horizon being rebuilt per mod.
 
 | Component | Status |
 |---|---|
-| `hmb-protocol` | Implemented — standalone-compiling v0.1 core (no Horizon SDK dependency yet) |
-| `hmb-sdk` | Implemented — standalone-compiling v0.1 core (no Horizon SDK dependency yet) |
-| `hmb-native` | Implemented — standalone-compiling v0.1 core (no Horizon SDK dependency yet) |
-| Engine mixin / Wasmtime linker wiring | Pending upstream verification (the `horizon-rust` GitHub org is currently flagged; see SPEC §3) |
+| `hmb-protocol` | Implemented — standalone-compiling v0.1 core |
+| `hmb-sdk` | Implemented — standalone-compiling v0.1 core |
+| `hmb-native` | Implemented — standalone core + pinned native mod (`horizon = 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), Hooks behind `--features horizon`, one verified HEAD mixin |
+| Engine mixin / Wasmtime linker wiring | Mixin row verified (HEAD on `tick_block_entities`); WASM transport blocked: `WasmMod::instantiate` is `pub(crate)` with no `#[replaceable]` marker, mixin refused (SPEC §3.2) |
 | Audio / UDP domains (`hmb:audio.*`, `hmb:net.udp/v1`) | Specified in SPEC §5.4, not yet implemented |
 
 > [!NOTE]
-> Builds run on GitHub Actions. The Horizon SDK (`mod_api`) is not yet
-> vendored, so the transport codec is a standalone placeholder, to be swapped
-> for `mod_api` `Wire` once upstream verification (SPEC §3) completes.
+> Builds run on GitHub Actions. The transport codec is a standalone
+> placeholder mirroring `mod_api` `Wire`; `hmb-native` builds against the
+> real SDK only under `--features horizon` (the launcher fetches the pinned
+> SDK into `.horizon/` first).
 
 ## Crates
 
@@ -91,7 +95,7 @@ impl Hooks for WelcomeStatsMod {
 ## Roadmap
 
 - [x] v0.1 core: `hmb-protocol`, `hmb-sdk`, `hmb-native` standalone-compiling crates
-- [ ] v0.1 services bridge in the engine: mixin / Wasmtime linker wiring (pending upstream verification, SPEC §3)
+- [ ] v0.1 services bridge in the engine: WASM transport namespace (blocked upstream, SPEC §3.2); native mixin structure verified
 - [ ] v0.2 — `hmb:entity_part/v1` EntityPart bridge
 - [ ] v0.3+ — `hmb:ext.*` curated engine mixin extensions
 - [ ] Optional — `hmb:audio.*` / `hmb:net.udp/v1` hardware I/O and voice transport (SPEC §5.4)

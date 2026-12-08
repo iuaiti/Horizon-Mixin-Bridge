@@ -2,7 +2,7 @@
 
 - **Status:** `v0.1.0-draft` (Architecture planning; implementation pending upstream verification)
 - **Target Engine:** Horizon (Minecraft: Java Edition `26.3` in Rust)
-- **Horizon SDK Baseline:** Commit `f1bb66f` (`f1bb66f353cf67f2aa4665293fc75c8d91186fc7`), `package_format = 6`, `surface_hash = 2569252f537f461ff976bcb1882a82e4`
+- **Horizon SDK Baseline:** Commit `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (2026-12-06), `package_format = 6`, `surface_hash = c29e23458b3acddd87c25a24d7699b97`, mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`
 - **Toolchain Baseline:** Rust `1.99.1` (MSRV `1.95`, Edition `2024`), `content_api = 0.2`
 - **Upstream Note:** The `horizon-rust` GitHub organization is currently flagged and awaiting appeal; transport hooks and exact `surface.json` service signatures remain marked for verification once the engine source or local `$SDK` bundle is accessible.
 
@@ -14,7 +14,7 @@
 
 Horizon 26.3 (`horizon-mod-api` / `mod_api`) already provides a rich sandboxed WebAssembly target (`mod.wasm`) with parity across most gameplay systems:
 
-- **775 hooks** in `surface.json` (`HOOK_COUNT = 770` generated; contracts: `listen`, `cancel`, `collect`, `replace`; across server, client, and shared sides).
+- **819 hooks** in `surface.json`; contracts: `listen`, `cancel`, `collect`, `replace`; across server, client, and shared sides).
 - **1,814 handle methods** (`LevelRef`, `PlayerRef`, `EntityRef`, `ChunkRef`, `BlockEntityRef`, `MenuRef`, etc.) — all marked `wasm: true`.
 - **Client & Rendering APIs:** `DrawContext`, `BlockEntityDrawContext`, `WorldDrawContext`, `SectionGeometry`, `KeyMappings`, `ArmPoses`, `Screens`, `Effects`.
 - **Data & Networking:** `Capabilities` (`ITEMS`, `FLUIDS`, `ENERGY`, `STORAGE`, and variants), `PayloadCodec`, `Attachments`, `CraftingRecipeKind`, `Parts` (block, item, block entity, menu, fluid).
@@ -31,7 +31,7 @@ HMB specifically addresses the capabilities restricted to native mods or engine 
    - `tags()` service accessor.
 2. **Native-Only Parts (`EntityPart`):**
    - `vocab/src/parts/entities.rs` is unavailable on WASM (`spawn_cluster_size`, `is_shearable`, `on_sheared`, `general_entity_tick`, `register_goals`, `register_behaviors`).
-3. **Engine Mixins Beyond the 775 Built-In Hooks:**
+3. **Engine Mixins Beyond the 819 Built-In Hooks:**
    - Curated behaviors requiring `horizon-mixins`, `internals.json`, `loops.json`, or `#[replaceable]` targets that are not yet exposed through `surface.json`.
 
 ### 1.3 Design Philosophy: Style B (Semantic High-Level Modular Bridge)
@@ -68,7 +68,7 @@ HMB adopts **Style B** (analogous to Fabric API / Paper API) rather than exposin
 |   +---------------+---------------+     |  +----------+----------+  |   |
 |                   ^                     |             | uses        |   |
 |                   | "hmb" host imports  |             v             |   |
-|                   | (or mod_points)     |  +---------------------+  |   |
+|                   | (blocked upstream)     |  +---------------------+  |   |
 |                   +---------------------+--+ hmb-sdk             |  |   |
 |                                         |  +----------+----------+  |   |
 |                                         +-------------|-------------+   |
@@ -118,13 +118,25 @@ HMB reuses Horizon's native-to-WASM `Wire` serialization format (`horizon-mod-vo
 
 `hmb-sdk` talks to a thin internal `Transport` abstraction so the concrete engine mechanism can be selected or swapped once Horizon source inspection is complete:
 
-1. **Option A — Native `mod_points` / `POINTS` Interop *(Verify First)*:**
-   Horizon's wire protocol defines `POINTS = 0x8000_0000` and `POINT_SUBSCRIPTIONS = 0xBFFF_FFFF`, alongside `points.json` and the `mod_points` dylib. If Horizon allows a native mod to register cross-boundary points callable by WASM mods via `mod_api`, HMB will use this sanctioned surface first to avoid patching the Wasmtime embedder.
-2. **Option B — Direct Wasmtime Host Import Namespace *(Primary Fallback)*:**
-   If `mod_points` cannot carry custom host services to WASM, `hmb-native` uses `horizon-mixins` to hook `horizon_mod_wasm` Wasmtime `Linker` initialization and mount an `"hmb"` host module alongside `"horizon"` (`Owner::method#hash`):
+1. **Option A — Native `mod_points` / `POINTS` Interop: DEAD on `11cd4438`.**
+   `crates/horizon-mod-points` is an empty crate upstream: the game's injection
+   points were removed (#19576), and the shipped `points.json` is `{"points": []}`.
+   The SDK still passes the library to every native build (`--extern mod_points`)
+   only so launchers released before the removal keep working. Do not build on
+   `mod_points`.
+2. **Option B — Wasmtime Linker Namespace (BLOCKED on `11cd4438`, needs upstream):**
+   Guest imports use module `"horizon"` only (`Group::link_cached_with` in
+   `horizon-mod-wasm/src/runtime.rs`; boundary imports resolve via
+   `boundary::import_by_name`), so an `"hmb"` host module has no sanctioned
+   mount point today: `WasmMod::instantiate` is `pub(crate)`, absent from
+   `functions.json`, and carries no `#[replaceable]` marker, so a
+   `[[native.mixin]]` on it is refused with `E_MIXIN_NOT_REPLACEABLE`. The path
+   is unblocked when upstream marks the instantiation seam replaceable or
+   ships a sanctioned extension point; until then `hmb_call`/`hmb_reply` below
+   remain conceptual.
 
 ```rust
-// Conceptual WASM host import ABI under module "hmb" (pending linker inspection)
+// Conceptual WASM host import ABI under module "hmb" (blocked: see Option B above)
 extern "C" {
     /// Invokes a bridged operation.
     /// Returns packed status/length u64; if response > out_cap, guest pulls remainder via hmb_reply.
@@ -142,7 +154,7 @@ extern "C" {
 }
 ```
 
-- When `hmb-native` is **not** installed, WASM mods that declare HMB optional can gate calls using Horizon's `if_installed!` / `hmb::is_available()` (Option A) or lazy/stub linking checks (Option B, avoiding unresolved import trap when HMB is marked optional).
+- When `hmb-native` is **not** installed, WASM mods that declare HMB optional can gate calls using Horizon's `if_installed!` / `hmb::is_available()` (Option B), avoiding unresolved import trap when HMB is marked optional).
 
 ### 3.3 Capability Negotiation & Versioning
 
@@ -346,8 +358,8 @@ Testing is structured so core crates can be developed and verified cleanly even 
 
 Before implementing `hmb-native` and finalizing `hmb-protocol` transport bindings, the following items must be inspected directly against `horizon-rust` source / `$SDK`:
 
-1. **`mod_points` / `POINTS` Interop:** Inspect `points.json`, `mod_points`, and `POINTS = 0x8000_0000` / `POINT_SUBSCRIPTIONS = 0xBFFF_FFFF` to verify whether native mods can expose custom callable points to WASM mods without patching `horizon_mod_wasm`.
-2. **`horizon_mod_wasm` Wasmtime `Linker` Hook:** Identify the exact module/function where Wasmtime `Linker` imports are registered and verify how `"hmb"` imports can safely access the currently borrowed `Host` / `LoadAccess` phase context on the active thread.
+1. ~~**`mod_points` / `POINTS` Interop**~~ — RESOLVED (dead): `horizon-mod-points` is an empty crate upstream since the injection points were removed (#19576); `points.json` ships `"points": []`. Do not build on it.
+2. **`horizon_mod_wasm` Wasmtime `Linker` Hook:** BLOCKED on `11cd4438` — `WasmMod::instantiate` is `pub(crate)` with no `#[replaceable]` marker, so a mixin there is refused. Revisit when upstream marks the seam replaceable (or ships a sanctioned extension point); the linker wiring itself is `Group::link_cached_with` in `horizon-mod-wasm/src/runtime.rs` (guest imports use module `"horizon"` only).
 3. **`horizon-mod.toml` Mixed-Target Dependencies:** Confirm how Horizon's dependency resolver handles a `mod.wasm` mod declaring an optional or required dependency on a native mod (`hmb-native`) without triggering `dylink.0` linear-memory group validation errors.
 4. **Authoritative `surface.json` Signatures:** Extract exact signatures, constraints, and error types for `ServicesServerHost`, `ServicesClientHost`, `tags()`, and `EntityPart` from `$SDK/surface.json`.
 5. **Client Audio Engine & Remote Server Endpoint Access:** Inspect Horizon client `effects` / audio engine internals (for native 3D spatial voice playback integration vs standalone `cpal` output) and `client_session` remote server address access (for `hmb:net.udp/v1` server-IP pinning).

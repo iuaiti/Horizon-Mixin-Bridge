@@ -1,8 +1,8 @@
 //! Horizon Mixin Bridge (HMB) v0.1 wire protocol.
 //!
 //! Standalone placeholder codec: little-endian, self-delimiting. Swap for
-//! `mod_api::Wire` when the Horizon SDK (`f1bb66f`, `surface.json` unverified
-//! upstream) is available as a dependency. No external crates.
+//! `mod_api::Wire` when the Horizon SDK (`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`,
+//! surface hash `c29e23458b3acddd87c25a24d7699b97`) is wired in. No external crates.
 
 use std::fmt;
 
